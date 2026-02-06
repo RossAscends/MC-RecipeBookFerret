@@ -14,10 +14,11 @@ If the player closes the crafting screen while container-sourced ingredients are
 - Shulker Boxes
 - Ender Chests (optional, off by default)
 - Chests inside Boats or Minecarts
-- ..theoretically any in-world Entity with the 'Container' tag.
+- Chests attached to saddled Mules.
+- ..theoretically any in-world entities implementing `Container`.
 
 ### ModMenu Options:
-- container search area size: default search area is a 10x10x10 block space around the *player* (not the crafting table). This can be expanded up to 32x32x32, or reduced to 1x1x0.
+- container search area size: default search area is a 21x21x21 (radius=10) block space centered on the *player* (not the crafting table). This can be expanded up to 53x53x53, or reduced to 3x3x1.
 - toggle EnderChest inclusion in container search. Defaults to off.
 
 ### Compatibility & Limitations: 
@@ -26,7 +27,6 @@ If the player closes the crafting screen while container-sourced ingredients are
 - Not tested with alternate crafting table-like items from other mods (example: Conquest Reforged's Sawhorse)
 - Vanilla MC Furnace recipe books are able to see the contents of nearby containers (and will show matching recipes as craftable), but items will not be pulled into the furnace crafting grid when you click on the recipe icon.
 - Does not consider the contents of Bundles in player inventory or inside chests (but I am investigating if this is possible).
-- Does not currently work with Donkey Saddle Chests.
 
 ## Built for: 
 

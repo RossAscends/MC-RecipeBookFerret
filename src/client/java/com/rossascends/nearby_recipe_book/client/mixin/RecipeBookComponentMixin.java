@@ -10,6 +10,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.inventory.RecipeBookMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -19,6 +20,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.equine.AbstractChestedHorse;
+import com.rossascends.nearby_recipe_book.mixin.accessor.AbstractHorseAccessor;
 
 
 import java.util.ArrayList;
@@ -166,7 +169,7 @@ public abstract class RecipeBookComponentMixin {
                 int foundNearby = collectNearbyContainerStacks(serverLevel, center, stacks);
 
                 int foundEnder = 0;
-                if (includeEnderChest()) {
+                if (includeEnderChest() && hasNearbyEnderChest(serverLevel, center)) {
                     ServerPlayer sp = server.getPlayerList().getPlayer(playerUuid);
                     if (sp != null) {
                         foundEnder = collectEnderChestStacks(sp, stacks);
@@ -218,9 +221,21 @@ public abstract class RecipeBookComponentMixin {
                 center.getX() + r + 1, center.getY() + y + 1, center.getZ() + r + 1
         );
 
-        java.util.List<Entity> entities = level.getEntities((Entity) null, box, e -> e instanceof Container);
+        java.util.List<Entity> entities = level.getEntities((Entity) null, box, e ->
+                e instanceof Container || (e instanceof AbstractChestedHorse ch && ch.hasChest()));
         for (Entity e : entities) {
-            Container c = (Container) e;
+            if (e instanceof AbstractChestedHorse ch && ch.hasChest()) {
+                System.out.println("[NearbyRecipeBook] found chested horse entity=" + e.getUUID());
+            }
+            Container c;
+            if (e instanceof Container container) {
+                c = container;
+            } else if (e instanceof AbstractChestedHorse ch && ch.hasChest() && ch instanceof AbstractHorseAccessor accessor) {
+                c = accessor.nearbyRecipeBook$getInventory();
+            } else {
+                continue;
+            }
+
             int size = c.getContainerSize();
             for (int i = 0; i < size; i++) {
                 ItemStack stack = c.getItem(i);
@@ -231,6 +246,26 @@ public abstract class RecipeBookComponentMixin {
         }
 
         return nonEmpty;
+    }
+
+    @Unique
+    private static boolean hasNearbyEnderChest(net.minecraft.server.level.ServerLevel level, BlockPos center) {
+        final int r = radiusXZ();
+        final int y = radiusY();
+        final int r2 = r * r;
+
+        for (int dy = -y; dy <= y; dy++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (dx * dx + dz * dz > r2) continue;
+                    BlockPos p = center.offset(dx, dy, dz);
+                    if (level.getBlockState(p).is(Blocks.ENDER_CHEST)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     @Unique

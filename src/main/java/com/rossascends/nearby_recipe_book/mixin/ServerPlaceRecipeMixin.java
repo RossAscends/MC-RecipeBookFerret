@@ -11,6 +11,7 @@ import net.minecraft.recipebook.ServerPlaceRecipe;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.equine.AbstractChestedHorse;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.StackedItemContents;
@@ -22,6 +23,7 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -37,6 +39,7 @@ public abstract class ServerPlaceRecipeMixin {
 
     @Unique private static final int RADIUS_XZ = 10;
     @Unique private static final int RADIUS_Y  = 10;
+    @Unique private static final int RADIUS_MAX = 32;
 
     /**
      * At the start of a recipe click, capture what is currently in the crafting grid.
@@ -52,6 +55,30 @@ public abstract class ServerPlaceRecipeMixin {
     @Unique
     private static void log(String msg) {
         System.out.println("[NearbyRecipeBook][Server] " + msg);
+    }
+
+    @Unique
+    private static int getRadiusXZ() {
+        try {
+            return clampRadius(NearbyRecipeBookConfig.get().radiusXZ, RADIUS_XZ);
+        } catch (Throwable t) {
+            return RADIUS_XZ;
+        }
+    }
+
+    @Unique
+    private static int getRadiusY() {
+        try {
+            return clampRadius(NearbyRecipeBookConfig.get().radiusY, RADIUS_Y);
+        } catch (Throwable t) {
+            return RADIUS_Y;
+        }
+    }
+
+    @Unique
+    private static int clampRadius(int value, int fallback) {
+        if (value < 0) return Math.max(fallback, 0);
+        return Math.min(Math.max(value, 0), RADIUS_MAX);
     }
 
     @Unique
@@ -156,6 +183,8 @@ public abstract class ServerPlaceRecipeMixin {
         Player player = inventory.player;
         if (!(player.level() instanceof ServerLevel level)) return;
 
+        boolean enderNearby = isEnderChestEnabled() && hasNearbyEnderChest(level, player.blockPosition());
+
         // Ensure we have a pending record (per-player) to accumulate all pulls from containers.
         // We intentionally DO NOT "swap" or reset this record per click because users can:
         //  - press the same recipe multiple times (bulk-stacking)
@@ -169,7 +198,7 @@ public abstract class ServerPlaceRecipeMixin {
 
         // 2) Optionally add Ender Chest contents to craft-ability test
         int addedEnder = 0;
-        if (isEnderChestEnabled()) {
+        if (enderNearby) {
             addedEnder = addEnderChestToStackedItemContents(player, stackedItemContents);
         }
 
@@ -178,7 +207,7 @@ public abstract class ServerPlaceRecipeMixin {
             return;
         }
 
-        if (!canSatisfyOneCraftFromInvPlusSources(level, player.blockPosition(), player, inventory, recipe, i, j)) {
+        if (!canSatisfyOneCraftFromInvPlusSources(level, player.blockPosition(), player, inventory, recipe, i, j, enderNearby)) {
             return;
         }
 
@@ -187,7 +216,7 @@ public abstract class ServerPlaceRecipeMixin {
         PendingPull pending = PendingPullManager.getOrCreate(player, level);
 
         // Pull exact ingredients for ONE craft (bulk) + record what we pulled.
-        pullExactIngredientsForOneCraftBulk(level, player.blockPosition(), player, inventory, recipe, i, j, pending);
+        pullExactIngredientsForOneCraftBulk(level, player.blockPosition(), player, inventory, recipe, i, j, pending, enderNearby);
 
         // Vanilla continues, places recipe into grid using inventory, etc.
     }
@@ -382,7 +411,8 @@ public abstract class ServerPlaceRecipeMixin {
             Inventory inv,
             Recipe<I> recipe,
             int gridW,
-            int gridH
+            int gridH,
+            boolean allowEnder
     ) {
         ArrayList<Ingredient> slots = getOneCraftIngredientSlots(recipe, gridW, gridH);
         if (slots.isEmpty()) return false;
@@ -399,7 +429,7 @@ public abstract class ServerPlaceRecipeMixin {
             int available = countMatchingInInventory(inv, ing)
                     + countMatchingInNearby(level, center, player, ing);
 
-            if (isEnderChestEnabled()) {
+            if (allowEnder) {
                 available += countMatchingInEnderChest(player, ing);
             }
             if (available < req) return false;
@@ -421,7 +451,8 @@ public abstract class ServerPlaceRecipeMixin {
             Recipe<I> recipe,
             int gridW,
             int gridH,
-            PendingPull pending
+            PendingPull pending,
+            boolean allowEnder
     ) {
         ArrayList<Ingredient> slots = getOneCraftIngredientSlots(recipe, gridW, gridH);
         if (slots.isEmpty()) return;
@@ -443,7 +474,7 @@ public abstract class ServerPlaceRecipeMixin {
 
         // Sources: ender first (optional), then nearby world containers
         List<SourceContainer> sources = new ArrayList<>();
-        if (isEnderChestEnabled()) sources.add(SourceContainer.ender());
+        if (allowEnder) sources.add(SourceContainer.ender());
         sources.addAll(getNearbyWorldContainers(level, center));
 
         for (SourceContainer sc : sources) {
@@ -567,8 +598,8 @@ public abstract class ServerPlaceRecipeMixin {
 
     @Unique
     private static List<SourceContainer> getNearbyWorldContainers(ServerLevel level, BlockPos center) {
-        final int r = RADIUS_XZ;
-        final int y = RADIUS_Y;
+        final int r = getRadiusXZ();
+        final int y = getRadiusY();
 
         Set<SourceContainer> out = new LinkedHashSet<>();
 
@@ -594,11 +625,35 @@ public abstract class ServerPlaceRecipeMixin {
                 center.getX() + r + 1, center.getY() + y + 1, center.getZ() + r + 1
         );
 
-        List<Entity> entities = level.getEntities((Entity) null, box, e -> e instanceof Container);
+        List<Entity> entities = level.getEntities((Entity) null, box, e ->
+                e instanceof Container || (e instanceof AbstractChestedHorse ch && ch.hasChest()));
         for (Entity e : entities) {
+            if (e instanceof AbstractChestedHorse ch && ch.hasChest()) {
+                log("found chested horse entity=" + e.getUUID());
+            }
             out.add(SourceContainer.entity(e.getUUID()));
         }
 
         return new ArrayList<>(out);
+    }
+
+    @Unique
+    private static boolean hasNearbyEnderChest(ServerLevel level, BlockPos center) {
+        final int r = getRadiusXZ();
+        final int y = getRadiusY();
+        final int r2 = r * r;
+
+        for (int dy = -y; dy <= y; dy++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (dx * dx + dz * dz > r2) continue;
+                    BlockPos p = center.offset(dx, dy, dz);
+                    if (level.getBlockState(p).is(Blocks.ENDER_CHEST)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 }

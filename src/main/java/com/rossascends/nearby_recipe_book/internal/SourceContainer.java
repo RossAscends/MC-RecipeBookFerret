@@ -4,8 +4,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.equine.AbstractChestedHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import com.rossascends.nearby_recipe_book.mixin.accessor.AbstractHorseAccessor;
 
 import java.util.UUID;
 
@@ -55,7 +57,13 @@ public final class SourceContainer {
             case ENTITY -> {
                 if (entityId == null) yield null;
                 Entity e = level.getEntity(entityId);
-                yield (e instanceof Container c) ? c : null;
+                if (e instanceof Container c) yield c;
+                if (e instanceof AbstractChestedHorse ch && ch.hasChest()) {
+                    if (ch instanceof AbstractHorseAccessor accessor) {
+                        yield accessor.nearbyRecipeBook$getInventory();
+                    }
+                }
+                yield null;
             }
             case ENDER -> {
                 if (player == null) yield null;

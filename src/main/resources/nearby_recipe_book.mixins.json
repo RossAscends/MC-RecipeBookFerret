@@ -6,6 +6,7 @@
     "CraftingMenuMixin",
     "InventoryMenuMixin",
     "ServerPlaceRecipeMixin",
+    "accessor.AbstractHorseAccessor",
     "accessor.InventoryAccessor",
     "accessor.ShapelessRecipeAccessor"
   ],
