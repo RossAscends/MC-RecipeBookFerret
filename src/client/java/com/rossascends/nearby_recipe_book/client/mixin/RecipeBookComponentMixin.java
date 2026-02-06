@@ -22,6 +22,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.equine.AbstractChestedHorse;
 import com.rossascends.nearby_recipe_book.mixin.accessor.AbstractHorseAccessor;
+import com.rossascends.nearby_recipe_book.internal.BundleOps;
 
 
 import java.util.ArrayList;
@@ -129,11 +130,14 @@ public abstract class RecipeBookComponentMixin {
                 this.stackedContents.accountStack(s);
                 applied++;
             }
+            applied += BundleOps.addBundleContentsFromInventory(this.minecraft.player.getInventory(), this.stackedContents);
             // NOTE: vanilla calls selectMatchingRecipes/updateCollections later in this method chain,
             // but on some screens it can be safer to force refresh. You already do it in tick, so OK.
             System.out.println("[NearbyRecipeBook] applied snapshot stacks=" + applied);
             return;
         }
+
+        BundleOps.addBundleContentsFromInventory(this.minecraft.player.getInventory(), this.stackedContents);
 
         // Otherwise request a new snapshot from the server thread (singleplayer only)
         requestServerSnapshotIfPossible(now);

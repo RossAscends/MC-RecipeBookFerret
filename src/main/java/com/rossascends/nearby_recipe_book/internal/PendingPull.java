@@ -7,6 +7,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import com.rossascends.nearby_recipe_book.internal.BundleOps;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -109,6 +110,63 @@ public final class PendingPull {
             Map<ItemKey, Integer> items = srcEntry.getValue();
             if (items == null || items.isEmpty()) {
                 itSrc.remove();
+                continue;
+            }
+
+            if (src.kind() == SourceContainer.Kind.BUNDLE) {
+                int slotIndex = src.bundleSlot();
+                if (slotIndex < 0 || slotIndex >= inv.getContainerSize()) continue;
+                ItemStack bundle = inv.getItem(slotIndex);
+                if (!BundleOps.isBundle(bundle)) continue;
+
+                Iterator<Map.Entry<ItemKey, Integer>> itKey = items.entrySet().iterator();
+                while (itKey.hasNext()) {
+                    Map.Entry<ItemKey, Integer> e = itKey.next();
+                    ItemKey key = e.getKey();
+                    int recorded = e.getValue() == null ? 0 : e.getValue();
+                    if (recorded <= 0) {
+                        itKey.remove();
+                        continue;
+                    }
+
+                    int toMove = recorded;
+                    if (allowed != null) {
+                        int allow = allowed.getOrDefault(key, 0);
+                        if (allow <= 0) continue;
+                        toMove = Math.min(toMove, allow);
+                    }
+
+                    if (toMove <= 0) continue;
+
+                    int removed = InventoryOps.removeMatchingFromPlayerInventory(inv, key.prototypeStack(), toMove);
+                    if (removed <= 0) continue;
+
+                    ItemStack returning = key.prototypeStack().copy();
+                    returning.setCount(removed);
+
+                    int inserted = BundleOps.insertIntoBundle(bundle, returning);
+                    int leftover = returning.getCount();
+                    if (leftover > 0) {
+                        InventoryOps.insertIntoPlayerInventory(inv, returning);
+                    }
+
+                    if (allowed != null) {
+                        int allowNow = allowed.getOrDefault(key, 0);
+                        allowed.put(key, Math.max(allowNow - removed, 0));
+                    }
+
+                    recorded -= removed;
+                    if (recorded <= 0) {
+                        itKey.remove();
+                    } else {
+                        e.setValue(recorded);
+                    }
+                }
+
+                inv.setChanged();
+                if (items.isEmpty()) {
+                    itSrc.remove();
+                }
                 continue;
             }
 

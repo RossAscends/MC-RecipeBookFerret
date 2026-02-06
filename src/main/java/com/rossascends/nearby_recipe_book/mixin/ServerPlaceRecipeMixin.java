@@ -1,6 +1,7 @@
 package com.rossascends.nearby_recipe_book.mixin;
 
 import com.rossascends.nearby_recipe_book.config.NearbyRecipeBookConfig;
+import com.rossascends.nearby_recipe_book.internal.BundleOps;
 import com.rossascends.nearby_recipe_book.internal.PendingPull;
 import com.rossascends.nearby_recipe_book.internal.PendingPullManager;
 import com.rossascends.nearby_recipe_book.internal.SourceContainer;
@@ -195,6 +196,9 @@ public abstract class ServerPlaceRecipeMixin {
 
         // 1) Add nearby containers (world entities + block entities) to craft-ability test
         int addedWorld = addNearbyContainersToStackedItemContents(level, player.blockPosition(), player, stackedItemContents);
+
+        // 1b) Add bundle contents from player inventory to craft-ability test
+        int addedBundles = BundleOps.addBundleContentsFromInventory(inventory, stackedItemContents);
 
         // 2) Optionally add Ender Chest contents to craft-ability test
         int addedEnder = 0;
@@ -427,6 +431,7 @@ public abstract class ServerPlaceRecipeMixin {
             int req = e.getValue();
 
             int available = countMatchingInInventory(inv, ing)
+                    + BundleOps.countMatchingInBundlesInInventory(inv, ing)
                     + countMatchingInNearby(level, center, player, ing);
 
             if (allowEnder) {
@@ -471,6 +476,8 @@ public abstract class ServerPlaceRecipeMixin {
         }
 
         if (allNeedsSatisfied(need)) return;
+
+        if (!pullFromBundlesInInventory(inv, need, pending)) return;
 
         // Sources: ender first (optional), then nearby world containers
         List<SourceContainer> sources = new ArrayList<>();
@@ -556,6 +563,81 @@ public abstract class ServerPlaceRecipeMixin {
         }
 
         if (changed) c.setChanged();
+        return true;
+    }
+
+    @Unique
+    private static boolean pullFromBundlesInInventory(
+            Inventory inv,
+            IdentityHashMap<Ingredient, Integer> need,
+            PendingPull pending
+    ) {
+        for (int slot = 0; slot < inv.getContainerSize(); slot++) {
+            ItemStack bundle = inv.getItem(slot);
+            if (!BundleOps.isBundle(bundle)) continue;
+            if (!pullFromBundleOnce(bundle, inv, need, pending, slot)) return false;
+            if (allNeedsSatisfied(need)) break;
+        }
+        return true;
+    }
+
+    @Unique
+    private static boolean pullFromBundleOnce(
+            ItemStack bundle,
+            Inventory inv,
+            IdentityHashMap<Ingredient, Integer> need,
+            PendingPull pending,
+            int slotIndex
+    ) {
+        List<ItemStack> items = BundleOps.listBundleItemsCopy(bundle);
+        if (items.isEmpty()) return true;
+
+        boolean changed = false;
+
+        for (ItemStack stack : items) {
+            if (stack.isEmpty()) continue;
+
+            Ingredient matched = null;
+            int neededCount = 0;
+
+            for (Map.Entry<Ingredient, Integer> e : need.entrySet()) {
+                int n = e.getValue();
+                if (n <= 0) continue;
+                Ingredient ing = e.getKey();
+                if (!ing.test(stack)) continue;
+
+                if (n > neededCount) {
+                    matched = ing;
+                    neededCount = n;
+                }
+            }
+
+            if (matched == null) continue;
+
+            int take = Math.min(neededCount, stack.getCount());
+            if (take <= 0) continue;
+
+            ItemStack moving = stack.copy();
+            moving.setCount(take);
+
+            int removed = BundleOps.removeMatchingFromBundle(bundle, stack, take);
+            if (removed <= 0) continue;
+            moving.setCount(removed);
+
+            if (!insertIntoPlayerInventory(inv, moving.copy())) {
+                BundleOps.insertIntoBundle(bundle, moving);
+                return false;
+            }
+
+            pending.record(SourceContainer.bundle(slotIndex), moving, moving.getCount());
+
+            need.put(matched, neededCount - removed);
+            changed = true;
+
+            if (allNeedsSatisfied(need)) break;
+        }
+
+        if (changed) inv.setChanged();
         return true;
     }
 

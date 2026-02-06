@@ -18,31 +18,38 @@ import java.util.UUID;
  *  - the player's Ender Chest
  */
 public final class SourceContainer {
-    public enum Kind { BLOCK, ENTITY, ENDER }
+    public enum Kind { BLOCK, ENTITY, ENDER, BUNDLE }
 
     private final Kind kind;
     private final BlockPos pos;
     private final UUID entityId;
+    private final int bundleSlot;
 
-    private SourceContainer(Kind kind, BlockPos pos, UUID entityId) {
+    private SourceContainer(Kind kind, BlockPos pos, UUID entityId, int bundleSlot) {
         this.kind = kind;
         this.pos = pos;
         this.entityId = entityId;
+        this.bundleSlot = bundleSlot;
     }
 
     public static SourceContainer block(BlockPos pos) {
-        return new SourceContainer(Kind.BLOCK, pos.immutable(), null);
+        return new SourceContainer(Kind.BLOCK, pos.immutable(), null, -1);
     }
 
     public static SourceContainer entity(UUID entityId) {
-        return new SourceContainer(Kind.ENTITY, null, entityId);
+        return new SourceContainer(Kind.ENTITY, null, entityId, -1);
     }
 
     public static SourceContainer ender() {
-        return new SourceContainer(Kind.ENDER, null, null);
+        return new SourceContainer(Kind.ENDER, null, null, -1);
+    }
+
+    public static SourceContainer bundle(int slotIndex) {
+        return new SourceContainer(Kind.BUNDLE, null, null, slotIndex);
     }
 
     public Kind kind() { return kind; }
+    public int bundleSlot() { return bundleSlot; }
 
     /**
      * Resolve into a live Container. Returns null if missing/unloaded.
@@ -69,6 +76,7 @@ public final class SourceContainer {
                 if (player == null) yield null;
                 yield player.getEnderChestInventory();
             }
+            case BUNDLE -> null;
         };
     }
 
@@ -81,6 +89,7 @@ public final class SourceContainer {
             case BLOCK -> this.pos.equals(other.pos);
             case ENTITY -> this.entityId.equals(other.entityId);
             case ENDER -> true;
+            case BUNDLE -> this.bundleSlot == other.bundleSlot;
         };
     }
 
@@ -90,6 +99,7 @@ public final class SourceContainer {
             case BLOCK -> 31 * kind.hashCode() + pos.hashCode();
             case ENTITY -> 31 * kind.hashCode() + entityId.hashCode();
             case ENDER -> kind.hashCode();
+            case BUNDLE -> 31 * kind.hashCode() + bundleSlot;
         };
     }
 
@@ -99,6 +109,7 @@ public final class SourceContainer {
             case BLOCK -> "SourceContainer{BLOCK " + pos + "}";
             case ENTITY -> "SourceContainer{ENTITY " + entityId + "}";
             case ENDER -> "SourceContainer{ENDER}";
+            case BUNDLE -> "SourceContainer{BUNDLE slot=" + bundleSlot + "}";
         };
     }
 }
