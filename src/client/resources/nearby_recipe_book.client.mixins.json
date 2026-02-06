@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "com.rossascends.nearby_recipe_book.client.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"RecipeBookComponentMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

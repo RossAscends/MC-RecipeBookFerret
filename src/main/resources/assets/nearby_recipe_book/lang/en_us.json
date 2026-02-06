@@ -1,0 +1,13 @@
+{
+  "config.nearby_recipe_book.title": "Nearby Recipe Book",
+  "config.nearby_recipe_book.category.general": "General",
+
+  "config.nearby_recipe_book.includeEnderChest": "Include Ender Chest",
+  "config.nearby_recipe_book.includeEnderChest.desc": "If enabled, ingredients may be pulled from your Ender Chest. Off by default to avoid surprises.",
+
+  "config.nearby_recipe_book.radiusXZ": "Search Radius (XZ)",
+  "config.nearby_recipe_book.radiusXZ.desc": "Horizontal radius used to scan nearby containers.",
+
+  "config.nearby_recipe_book.radiusY": "Search Radius (Y)",
+  "config.nearby_recipe_book.radiusY.desc": "Vertical radius used to scan nearby containers."
+}

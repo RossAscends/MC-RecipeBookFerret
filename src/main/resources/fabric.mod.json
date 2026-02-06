@@ -1,0 +1,40 @@
+{
+	"schemaVersion": 1,
+	"id": "nearby_recipe_book",
+	"version": "${version}",
+	"name": "Recipe Book Ferret",
+	"description": "This mod makes recipe books from crafting tables and player inventory consider and use contents of nearby containers when filling recipes.",
+	"authors": [
+		"RossAscends"
+	],
+	"contact": {
+		"homepage": "https://github.com/RossAscends/MC-RecipeBookFerret",
+		"sources": "https://github.com/RossAscends/MC-RecipeBookFerret"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/nearby_recipe_book/icon.png",
+	"environment": "*",
+	"mixins": [
+		"nearby_recipe_book.mixins.json",
+		{
+			"config": "nearby_recipe_book.client.mixins.json",
+			"environment": "client"
+		}
+	],
+
+	"entrypoints": {
+		"modmenu": [
+			"com.rossascends.nearby_recipe_book.config.ModMenuEntry"
+		]
+	},
+
+	"depends": {
+		"fabricloader": ">=0.18.2",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"another-mod": "*"
+	}
+}

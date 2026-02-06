@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.rossascends.nearby_recipe_book.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "CraftingMenuMixin",
+    "InventoryMenuMixin",
+    "ServerPlaceRecipeMixin",
+    "accessor.InventoryAccessor",
+    "accessor.ShapelessRecipeAccessor"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}
