@@ -14,7 +14,8 @@ If the player closes the crafting screen while container-sourced ingredients are
 - Shulker Boxes
 - Ender Chests (optional, off by default)
 - Chests inside Boats or Minecarts
-- Chests attached to saddled Mules.
+- Chests attached to saddled Mules
+- Bundles inside the player inventory
 - ..theoretically any in-world entities implementing `Container`.
 
 ### ModMenu Options:
@@ -26,7 +27,7 @@ If the player closes the crafting screen while container-sourced ingredients are
 - **Currently only supports single player worlds. Multiplayer/Server support has not been implemented or tested yet.**
 - Not tested with alternate crafting table-like items from other mods (example: Conquest Reforged's Sawhorse)
 - Vanilla MC Furnace recipe books are able to see the contents of nearby containers (and will show matching recipes as craftable), but items will not be pulled into the furnace crafting grid when you click on the recipe icon.
-- Does not consider the contents of Bundles in player inventory or inside chests (but I am investigating if this is possible).
+- Chest, Ender Chests, and Shulker Boxes must be placed as blocks in the game world in order to be considered.
 
 ## Built for: 
 
